@@ -8,10 +8,11 @@ Built with Tauri 2, Rust, React, and TypeScript.
 
 - **Receive files on your PC** — scan the QR, pick files in the browser, and they land in your inbox folder.
 - **Send files from your PC** — add files to the shared list and download them from any device on the same network.
+- **Photo & video gallery** — the QR page shows shared photos, videos, and files in a clean mobile browser with previews, video playback, search, and filters.
 - **No install on the guest device** — the app serves a mobile-friendly web page over your local network.
 - **Ephemeral sessions** — a new random token/URL each time you start a session. Stopping the app or session invalidates it.
 - **Live progress** — uploads and downloads show progress and status on both sides.
-- **Upload approval** — incoming files wait for an Accept/Deny decision on the PC by default (toggleable).
+- **Upload approval popup** — incoming files wait for an Accept/Deny popup on the PC by default (toggleable).
 - **Local only** — transfers stay on your LAN. No cloud, no accounts.
 
 ## How it works
@@ -70,7 +71,7 @@ Bundles are written to `src-tauri/target/release/bundle/`.
 
 ## CI
 
-`.github/workflows/release.yml` builds Linux and Windows installers on GitHub Actions. Pushing a tag like `v0.1.0` creates a draft GitHub release with the build artifacts attached.
+`.github/workflows/release.yml` builds Linux and Windows installers on GitHub Actions. Pushing a tag like `v0.1.0` publishes a GitHub release with the build artifacts attached.
 
 ## Security notes
 
@@ -78,7 +79,7 @@ Bundles are written to `src-tauri/target/release/bundle/`.
 - The server only listens while a session is active.
 - Filenames are sanitized and duplicate names are auto-renamed.
 - Uploaded files are treated as opaque bytes and never executed.
-- This is a LAN tool. Do not expose the port to the public internet. Optional PIN/approval and HTTPS are planned.
+- This is a LAN tool. Do not expose the port to the public internet. Optional PIN and HTTPS are planned.
 
 ## Roadmap
 

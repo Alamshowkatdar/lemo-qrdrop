@@ -61,3 +61,15 @@ button.ghost { background: transparent; padding: 8px 10px; }
 .status-dot.on { background: #fcd34d; }
 .status-dot.off { background: #34d399; }
 @media (max-width: 640px) { .choice-row { grid-template-columns: 1fr; } }
+
+.row.wrap { flex-wrap: wrap; }
+.modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(4, 7, 12, 0.72); backdrop-filter: blur(6px); animation: fade-in 0.15s ease-out; }
+.modal { width: min(460px, 100%); background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 35%), var(--panel); border: 1px solid #3a4760; border-radius: 18px; padding: 22px; box-shadow: 0 24px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; gap: 14px; animation: pop-in 0.18s ease-out; }
+.modal h2 { margin: 0 0 4px; }
+.approval-icon { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; background: rgba(252,211,77,0.14); color: #fcd34d; font-size: 1.4rem; font-weight: 700; }
+.approval-file { padding: 14px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--border); }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.modal-actions button { min-width: 110px; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .modal-actions { flex-direction: column-reverse; } .modal-actions button { width: 100%; } }

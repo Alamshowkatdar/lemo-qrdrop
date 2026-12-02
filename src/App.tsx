@@ -4,7 +4,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import "./App.css";
 
-type SharedFile = { id: string; name: string; path: string; size: number };
+type SharedFile = { id: string; name: string; size: number; mime: string };
 type Transfer = { id: string; direction: "upload" | "download"; fileName: string; size: number; bytesTransferred: number; status: string; error?: string | null };
 type SessionInfo = { active: boolean; token: string; url: string; port: number; inboxDir: string };
 
@@ -33,9 +33,10 @@ function App() {
         invoke<Transfer[]>("list_transfers"),
         invoke<{ inboxDir: string; requireApproval: boolean }>("get_settings"),
       ]);
+      const rank = (status: string) => status === "pending_approval" ? 0 : status === "in_progress" ? 1 : 2;
       setSession(s);
       setShared(sf);
-      setTransfers(tr.sort((a, b) => (a.status === b.status ? 0 : a.status === "pending_approval" ? -1 : a.status === "in_progress" ? -1 : 1)));
+      setTransfers(tr.sort((a, b) => rank(a.status) - rank(b.status)));
       setInboxInput(s.inboxDir || "");
       setRequireApproval(settings.requireApproval);
     } catch (e) { console.error(e); }
@@ -85,9 +86,14 @@ function App() {
     } catch (e: any) { setError(String(e?.message || e)); }
   };
 
-  const addFiles = async () => {
+  const addFiles = async (kind?: "image" | "video") => {
     try {
-      const selected = await open({ multiple: true, directory: false });
+      const filters = kind === "image"
+        ? [{ name: "Photos", extensions: ["jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "svg", "avif"] }]
+        : kind === "video"
+          ? [{ name: "Videos", extensions: ["mp4", "mov", "mkv", "webm", "avi", "m4v"] }]
+          : undefined;
+      const selected = await open({ multiple: true, directory: false, filters });
       if (!selected) return;
       const paths = Array.isArray(selected) ? selected : [selected];
       if (!paths.length) return;
@@ -113,6 +119,7 @@ function App() {
   };
 
   const qrValue = useMemo(() => session?.active ? session.url : "", [session]);
+  const pendingApprovals = transfers.filter(t => t.status === "pending_approval" && t.direction === "upload");
 
   return (
     <main className="app">
@@ -162,7 +169,11 @@ function App() {
 
           <h2 style={{ marginTop: 20 }}>Shared Files</h2>
           <p className="muted small">Files available for guests to download.</p>
-          <div className="row"><button onClick={addFiles}>Add Files</button></div>
+          <div className="row wrap">
+            <button onClick={() => addFiles()}>Add Files</button>
+            <button onClick={() => addFiles("image")}>Add Photos</button>
+            <button onClick={() => addFiles("video")}>Add Videos</button>
+          </div>
           <div className="list">
             {shared.length === 0 ? <div className="muted small">No shared files.</div> : shared.map(f => (
               <div className="list-item" key={f.id}>
@@ -230,6 +241,32 @@ function App() {
           })}
         </div>
       </section>
+
+      {pendingApprovals.length > 0 && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="approval-title">
+          <div className="modal approval-modal">
+            <div className="approval-icon">↓</div>
+            <div>
+              <h2 id="approval-title">Incoming file</h2>
+              <p className="muted small">A device on your network wants to send this file to your PC.</p>
+            </div>
+            <div className="approval-file">
+              <div className="name">{pendingApprovals[0].fileName}</div>
+              <div className="muted small">Waiting for your decision</div>
+            </div>
+            {pendingApprovals.length > 1 && (
+              <div className="muted small">+{pendingApprovals.length - 1} more waiting</div>
+            )}
+            <div className="modal-actions">
+              <button className="danger" onClick={() => respondUpload(pendingApprovals[0].id, false)}>Deny</button>
+              <button className="primary" onClick={() => respondUpload(pendingApprovals[0].id, true)}>Accept</button>
+            </div>
+            <div className="muted small">
+              {requireApproval ? "Uploads are paused until you decide." : "Uploads are auto-accepted."}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

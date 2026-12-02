@@ -2,7 +2,7 @@ use axum::{
     Json, Router,
     body::Body,
     extract::{DefaultBodyLimit, Multipart, Path, Query, State, WebSocketUpgrade},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
@@ -11,11 +11,12 @@ use serde::Deserialize;
 use std::path::PathBuf;
 use tokio::{
     fs,
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
     net::TcpListener,
     sync::oneshot,
 };
 use tokio_stream::wrappers::ReceiverStream;
+use tokio_util::io::ReaderStream;
 use uuid::Uuid;
 
 use crate::session::{
@@ -30,15 +31,22 @@ struct TokenQuery {
 }
 
 pub async fn start_server(state: AppState, preferred_port: u16) -> Result<SessionInfo, String> {
+    start_server_on(state, &lan_ip(), preferred_port).await
+}
+
+async fn start_server_on(
+    state: AppState,
+    ip: &str,
+    preferred_port: u16,
+) -> Result<SessionInfo, String> {
     // stop existing
     stop_server(&state).await;
 
     let token = generate_token();
-    let ip = lan_ip();
-    let listener = TcpListener::bind((ip.as_str(), preferred_port))
+    let listener = TcpListener::bind((ip, preferred_port))
         .await
         .or_else(|_| {
-            std::net::TcpListener::bind((ip.as_str(), 0))
+            std::net::TcpListener::bind((ip, 0))
                 .map_err(|e| e.to_string())
                 .and_then(|l| {
                     l.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -58,7 +66,6 @@ pub async fn start_server(state: AppState, preferred_port: u16) -> Result<Sessio
         inner.active = true;
         inner.token = token.clone();
         inner.port = port;
-        inner.shared_files.clear();
         inner.transfers.clear();
         inner.approvals.clear();
         inner.shutdown_tx = Some(shutdown_tx);
@@ -105,6 +112,7 @@ fn router(state: AppState) -> Router {
         .route("/api/session", get(get_session))
         .route("/api/shared-files", get(list_shared))
         .route("/api/shared-files/{id}/download", get(download_shared))
+        .route("/api/shared-files/{id}/view", get(view_shared))
         .route("/api/uploads", post(upload))
         .route("/api/transfers", get(list_transfers))
         .route("/api/ws", get(ws_handler))
@@ -155,6 +163,92 @@ async fn list_shared(State(state): State<AppState>, Query(q): Query<TokenQuery>)
         .cloned()
         .collect();
     Json(files).into_response()
+}
+
+async fn view_shared(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<TokenQuery>,
+    headers: HeaderMap,
+) -> Response {
+    let token = q.token.unwrap_or_default();
+    if !check_token(&state, &token).await {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let file = { state.inner.read().await.shared_files.get(&id).cloned() };
+    let Some(file) = file else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let path = PathBuf::from(&file.path);
+    let Ok(mut f) = fs::File::open(&path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(meta) = f.metadata().await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let total = meta.len();
+    let mime = mime_guess::from_path(&file.name).first_or_octet_stream();
+
+    if let Some((start, end)) = headers
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| parse_range(v, total))
+    {
+        if f.seek(std::io::SeekFrom::Start(start)).await.is_err() {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        let len = end - start + 1;
+        return Response::builder()
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_TYPE, mime.as_ref())
+            .header(header::CONTENT_LENGTH, len.to_string())
+            .header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{end}/{total}"),
+            )
+            .header(header::ACCEPT_RANGES, "bytes")
+            .body(Body::from_stream(ReaderStream::new(f.take(len))))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    }
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, mime.as_ref())
+        .header(header::CONTENT_LENGTH, total.to_string())
+        .header(header::ACCEPT_RANGES, "bytes")
+        .body(Body::from_stream(ReaderStream::new(f)))
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+fn parse_range(value: &str, total: u64) -> Option<(u64, u64)> {
+    if total == 0 {
+        return None;
+    }
+    let value = value.trim().strip_prefix("bytes=")?;
+    let first = value.split(',').next()?.trim();
+    let (start_s, end_s) = first.split_once('-')?;
+    let (start, end) = if start_s.is_empty() {
+        let suffix: u64 = end_s.trim().parse().ok()?;
+        if suffix == 0 {
+            return None;
+        }
+        (total.saturating_sub(suffix), total - 1)
+    } else {
+        let start: u64 = start_s.trim().parse().ok()?;
+        if start >= total {
+            return None;
+        }
+        let end = if end_s.trim().is_empty() {
+            total - 1
+        } else {
+            end_s.trim().parse::<u64>().ok()?.min(total - 1)
+        };
+        (start, end)
+    };
+    if start > end {
+        return None;
+    }
+    Some((start, end))
 }
 
 async fn download_shared(
@@ -353,6 +447,7 @@ async fn upload(
                     broadcast_transfers(&state).await;
                 }
                 Ok(Ok(false)) => {
+                    state.inner.write().await.approvals.remove(&transfer_id);
                     fail_transfer(&state, &transfer_id, "Denied by host".into()).await;
                     return (
                         StatusCode::FORBIDDEN,
@@ -360,7 +455,17 @@ async fn upload(
                     )
                         .into_response();
                 }
-                _ => {
+                Ok(Err(_)) => {
+                    state.inner.write().await.approvals.remove(&transfer_id);
+                    fail_transfer(&state, &transfer_id, "Session ended".into()).await;
+                    return (
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        Json(serde_json::json!({"ok": false, "error": "Session ended"})),
+                    )
+                        .into_response();
+                }
+                Err(_) => {
+                    state.inner.write().await.approvals.remove(&transfer_id);
                     fail_transfer(&state, &transfer_id, "Approval timed out".into()).await;
                     return (
                         StatusCode::REQUEST_TIMEOUT,
@@ -541,4 +646,95 @@ pub async fn broadcast_shared(state: &AppState) {
         .cloned()
         .collect();
     let _ = state.events.send(WsEvent::SharedFiles(files));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_range, start_server_on, stop_server};
+    use crate::session::{AppState, SharedFile};
+    use tokio::fs;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn parses_byte_range() {
+        assert_eq!(parse_range("bytes=0-99", 1000), Some((0, 99)));
+        assert_eq!(parse_range("bytes=100-", 1000), Some((100, 999)));
+        assert_eq!(parse_range("bytes=-100", 1000), Some((900, 999)));
+    }
+
+    #[test]
+    fn clamps_end_and_handles_multi_range() {
+        assert_eq!(parse_range("bytes=900-2000", 1000), Some((900, 999)));
+        assert_eq!(parse_range("bytes=0-10, 20-30", 1000), Some((0, 10)));
+    }
+
+    #[test]
+    fn rejects_invalid_ranges() {
+        assert_eq!(parse_range("bytes=1000-", 1000), None);
+        assert_eq!(parse_range("bytes=20-10", 1000), None);
+        assert_eq!(parse_range("items=0-1", 1000), None);
+        assert_eq!(parse_range("bytes=0-1", 0), None);
+        assert_eq!(parse_range("bytes=-0", 1000), None);
+    }
+
+    async fn http_request(port: u16, path: &str, extra_headers: &str) -> String {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        let req = format!(
+            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n{extra_headers}\r\n"
+        );
+        stream.write_all(req.as_bytes()).await.unwrap();
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).await.unwrap();
+        String::from_utf8_lossy(&buf).to_string()
+    }
+
+    #[tokio::test]
+    async fn serves_gallery_list_and_ranged_view() {
+        let dir = std::env::temp_dir().join(format!("lemo-qrdrop-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).await.unwrap();
+        let file_path = dir.join("hello.txt");
+        fs::write(&file_path, b"hello qrdrop").await.unwrap();
+
+        let state = AppState::new(dir.clone(), false);
+        let info = start_server_on(state.clone(), "127.0.0.1", 0)
+            .await
+            .unwrap();
+        let token = info.token.clone();
+        let port = info.port;
+        let id = "test-file".to_string();
+        state.inner.write().await.shared_files.insert(
+            id.clone(),
+            SharedFile {
+                id: id.clone(),
+                name: "hello.txt".into(),
+                path: file_path.to_string_lossy().to_string(),
+                size: 12,
+                mime: "text/plain".into(),
+            },
+        );
+
+        let guest = http_request(port, &format!("/s/{token}"), "").await;
+        assert!(guest.starts_with("HTTP/1.1 200"));
+        assert!(guest.contains("lemo.QrDrop"));
+        assert!(guest.contains("From this PC"));
+
+        let list = http_request(port, &format!("/api/shared-files?token={token}"), "").await;
+        assert!(list.starts_with("HTTP/1.1 200"));
+        assert!(list.contains("hello.txt"));
+
+        let view = http_request(
+            port,
+            &format!("/api/shared-files/{id}/view?token={token}"),
+            "Range: bytes=0-4\r\n",
+        )
+        .await;
+        assert!(view.starts_with("HTTP/1.1 206"));
+        assert!(view.to_lowercase().contains("content-range: bytes 0-4/12"));
+        assert!(view.ends_with("hello"));
+
+        stop_server(&state).await;
+        let _ = fs::remove_dir_all(&dir).await;
+    }
 }

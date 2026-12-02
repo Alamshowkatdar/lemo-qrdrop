@@ -150,8 +150,17 @@ async fn respond_upload(state: State<'_, AppState>, id: String, allow: bool) -> 
         }
     }
     server::broadcast_transfers(state.inner()).await;
-    tx.send(allow)
-        .map_err(|_| "Uploader disconnected".to_string())
+    if tx.send(allow).is_err() {
+        let mut inner = state.inner.write().await;
+        if let Some(t) = inner.transfers.get_mut(&id) {
+            t.status = "failed".into();
+            t.error = Some("Uploader disconnected".into());
+        }
+        drop(inner);
+        server::broadcast_transfers(state.inner()).await;
+        return Err("Uploader disconnected".to_string());
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -200,11 +209,15 @@ async fn add_shared_files(
                 .to_string_lossy()
                 .to_string();
             let id = uuid::Uuid::new_v4().to_string();
+            let mime = mime_guess::from_path(&name)
+                .first_or_octet_stream()
+                .to_string();
             let file = SharedFile {
                 id: id.clone(),
                 name,
                 path: p,
                 size: meta.len(),
+                mime,
             };
             inner.shared_files.insert(id, file.clone());
             added.push(file);

@@ -10,8 +10,10 @@ use tokio::sync::{RwLock, broadcast, oneshot};
 pub struct SharedFile {
     pub id: String,
     pub name: String,
+    #[serde(skip)]
     pub path: String,
     pub size: u64,
+    pub mime: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
