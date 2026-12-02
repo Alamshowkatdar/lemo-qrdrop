@@ -164,6 +164,15 @@ async fn respond_upload(state: State<'_, AppState>, id: String, allow: bool) -> 
 }
 
 #[tauri::command]
+async fn cancel_transfer(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    if server::cancel_transfer(state.inner(), &id).await {
+        Ok(())
+    } else {
+        Err("Transfer not found".into())
+    }
+}
+
+#[tauri::command]
 async fn set_inbox_dir(
     state: State<'_, AppState>,
     app: tauri::AppHandle,
@@ -191,7 +200,9 @@ async fn open_inbox(state: State<'_, AppState>, app: tauri::AppHandle) -> Result
 async fn add_shared_files(
     state: State<'_, AppState>,
     paths: Vec<String>,
+    target_device: Option<String>,
 ) -> Result<Vec<SharedFile>, String> {
+    let target_device = target_device.filter(|id| !id.trim().is_empty());
     let mut added = Vec::new();
     {
         let mut inner = state.inner.write().await;
@@ -218,6 +229,7 @@ async fn add_shared_files(
                 path: p,
                 size: meta.len(),
                 mime,
+                target_device: target_device.clone(),
             };
             inner.shared_files.insert(id, file.clone());
             added.push(file);
@@ -241,6 +253,35 @@ async fn remove_shared_file(state: State<'_, AppState>, id: String) -> Result<()
 async fn list_shared_files(state: State<'_, AppState>) -> Result<Vec<SharedFile>, String> {
     let inner = state.inner.read().await;
     Ok(inner.shared_files.values().cloned().collect())
+}
+
+#[tauri::command]
+async fn set_shared_file_target(
+    state: State<'_, AppState>,
+    id: String,
+    target_device: Option<String>,
+) -> Result<(), String> {
+    {
+        let mut inner = state.inner.write().await;
+        let Some(file) = inner.shared_files.get_mut(&id) else {
+            return Err("Shared file not found".into());
+        };
+        file.target_device = target_device.filter(|value| !value.trim().is_empty());
+    }
+    server::broadcast_shared(state.inner()).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn list_devices(state: State<'_, AppState>) -> Result<Vec<session::Device>, String> {
+    let inner = state.inner.read().await;
+    let mut devices: Vec<session::Device> = inner.devices.values().cloned().collect();
+    devices.sort_by(|a, b| {
+        b.connected
+            .cmp(&a.connected)
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+    });
+    Ok(devices)
 }
 
 #[tauri::command]
@@ -269,10 +310,13 @@ pub fn run() {
             set_inbox_dir,
             set_require_approval,
             respond_upload,
+            cancel_transfer,
             open_inbox,
             add_shared_files,
             remove_shared_file,
             list_shared_files,
+            set_shared_file_target,
+            list_devices,
             list_transfers,
         ])
         .run(tauri::generate_context!())

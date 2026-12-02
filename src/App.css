@@ -53,6 +53,7 @@ button.ghost { background: transparent; padding: 8px 10px; }
 .checkline { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; cursor: pointer; }
 .checkline input { accent-color: #34d399; width: 16px; height: 16px; }
 .badge.pending_approval { color: #2b1d05; background: #fcd34d; }
+.badge.cancelled { color: #3d2406; background: #fdba74; }
 .small-btn { padding: 7px 12px; font-size: 0.85rem; }
 .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .choice-btn { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 14px; background: var(--panel2); border: 1px solid var(--border); }
@@ -63,6 +64,18 @@ button.ghost { background: transparent; padding: 8px 10px; }
 @media (max-width: 640px) { .choice-row { grid-template-columns: 1fr; } }
 
 .row.wrap { flex-wrap: wrap; }
+
+.devices-panel { margin-bottom: 16px; }
+.device-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+.device-card { display: flex; align-items: center; gap: 10px; text-align: left; padding: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; }
+.device-card.active { border-color: #34d399; background: rgba(52,211,153,.08); box-shadow: 0 0 0 1px rgba(52,211,153,.35) inset; }
+.device-card.offline { opacity: 0.6; }
+.device-icon { font-size: 1.35rem; line-height: 1; }
+.device-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.device-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.device-empty { align-self: center; }
+.target-select { flex: 0 0 auto; width: 150px; padding: 8px 10px; font-size: 0.85rem; }
+
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(4, 7, 12, 0.72); backdrop-filter: blur(6px); animation: fade-in 0.15s ease-out; }
 .modal { width: min(460px, 100%); background: linear-gradient(180deg, rgba(255,255,255,0.03), transparent 35%), var(--panel); border: 1px solid #3a4760; border-radius: 18px; padding: 22px; box-shadow: 0 24px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; gap: 14px; animation: pop-in 0.18s ease-out; }
 .modal h2 { margin: 0 0 4px; }

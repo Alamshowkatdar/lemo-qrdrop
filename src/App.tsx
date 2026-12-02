@@ -4,9 +4,17 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { QRCodeSVG } from "qrcode.react";
 import "./App.css";
 
-type SharedFile = { id: string; name: string; size: number; mime: string };
-type Transfer = { id: string; direction: "upload" | "download"; fileName: string; size: number; bytesTransferred: number; status: string; error?: string | null };
+type SharedFile = { id: string; name: string; size: number; mime: string; targetDevice?: string | null };
+type Transfer = { id: string; direction: "upload" | "download"; fileName: string; size: number; bytesTransferred: number; status: string; error?: string | null; deviceName?: string | null };
+type Device = { id: string; name: string; kind: string; connected: boolean; lastSeen: number };
 type SessionInfo = { active: boolean; token: string; url: string; port: number; inboxDir: string };
+
+function deviceIcon(kind: string) {
+  if (kind === "phone") return "📱";
+  if (kind === "tablet") return "📲";
+  if (kind === "desktop") return "💻";
+  return "📶";
+}
 
 function fmtBytes(n: number) {
   if (!n) return "0 B";
@@ -19,6 +27,8 @@ function fmtBytes(n: number) {
 function App() {
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [shared, setShared] = useState<SharedFile[]>([]);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [targetDevice, setTargetDevice] = useState("");
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,16 +37,19 @@ function App() {
 
   const refresh = async () => {
     try {
-      const [s, sf, tr, settings] = await Promise.all([
+      const [s, sf, tr, dv, settings] = await Promise.all([
         invoke<SessionInfo>("get_session_info"),
         invoke<SharedFile[]>("list_shared_files"),
         invoke<Transfer[]>("list_transfers"),
+        invoke<Device[]>("list_devices"),
         invoke<{ inboxDir: string; requireApproval: boolean }>("get_settings"),
       ]);
       const rank = (status: string) => status === "pending_approval" ? 0 : status === "in_progress" ? 1 : 2;
       setSession(s);
       setShared(sf);
       setTransfers(tr.sort((a, b) => rank(a.status) - rank(b.status)));
+      setDevices(dv);
+      setTargetDevice(prev => prev && !dv.some(d => d.id === prev) ? "" : prev);
       setInboxInput(s.inboxDir || "");
       setRequireApproval(settings.requireApproval);
     } catch (e) { console.error(e); }
@@ -97,9 +110,14 @@ function App() {
       if (!selected) return;
       const paths = Array.isArray(selected) ? selected : [selected];
       if (!paths.length) return;
-      await invoke("add_shared_files", { paths });
+      await invoke("add_shared_files", { paths, targetDevice: targetDevice || null });
       await refresh();
     } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const setFileTarget = async (id: string, device: string) => {
+    try { await invoke("set_shared_file_target", { id, targetDevice: device || null }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
   };
 
   const toggleApproval = async (enabled: boolean) => {
@@ -113,6 +131,11 @@ function App() {
     catch (e: any) { setError(String(e?.message || e)); }
   };
 
+  const cancelTransfer = async (id: string) => {
+    try { await invoke("cancel_transfer", { id }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
   const removeFile = async (id: string) => {
     try { await invoke("remove_shared_file", { id }); await refresh(); }
     catch (e: any) { setError(String(e?.message || e)); }
@@ -120,6 +143,9 @@ function App() {
 
   const qrValue = useMemo(() => session?.active ? session.url : "", [session]);
   const pendingApprovals = transfers.filter(t => t.status === "pending_approval" && t.direction === "upload");
+  const onlineDevices = devices.filter(d => d.connected).length;
+  const targetName = targetDevice ? devices.find(d => d.id === targetDevice)?.name || "device" : "everyone";
+  const deviceName = (id?: string | null) => id ? devices.find(d => d.id === id)?.name || "device" : null;
 
   return (
     <main className="app">
@@ -138,6 +164,49 @@ function App() {
       </header>
 
       {error && <div className="banner error">{error}</div>}
+
+      <section className="panel devices-panel">
+        <div className="row between">
+          <div>
+            <h2>Connected devices</h2>
+            <p className="muted small">Devices that opened this session. Pick one to send files only to it, or share with everyone.</p>
+          </div>
+          <span className="muted small">{onlineDevices} online · {devices.length} known</span>
+        </div>
+        <div className="device-list">
+          <button
+            className={!targetDevice ? "device-card active" : "device-card"}
+            onClick={() => setTargetDevice("")}
+            type="button"
+          >
+            <span className="device-icon">◎</span>
+            <span className="device-info">
+              <strong>Everyone</strong>
+              <span className="muted small">Any connected device</span>
+            </span>
+          </button>
+          {devices.length === 0 ? (
+            <div className="muted small device-empty">No devices yet. Scan the QR code with a phone to connect one.</div>
+          ) : devices.map(d => (
+            <button
+              key={d.id}
+              className={`device-card${targetDevice === d.id ? " active" : ""}${d.connected ? "" : " offline"}`}
+              onClick={() => setTargetDevice(d.id)}
+              type="button"
+            >
+              <span className="device-icon">{deviceIcon(d.kind)}</span>
+              <span className="device-info">
+                <strong>{d.name}</strong>
+                <span className="muted small">{d.connected ? "Online" : "Offline"} · {d.kind}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="meta-line">
+          <span className={`status-dot ${targetDevice ? "on" : "off"}`} />
+          New files will be shared with <strong>{targetName}</strong>.
+        </div>
+      </section>
 
       <section className="grid">
         <div className="panel qr-panel">
@@ -168,7 +237,7 @@ function App() {
           <div className="meta-line"><span className="muted">Current:</span> <code className="path">{session?.inboxDir || "—"}</code></div>
 
           <h2 style={{ marginTop: 20 }}>Shared Files</h2>
-          <p className="muted small">Files available for guests to download.</p>
+          <p className="muted small">Files available for guests to download. Currently sharing with <strong>{targetName}</strong>.</p>
           <div className="row wrap">
             <button onClick={() => addFiles()}>Add Files</button>
             <button onClick={() => addFiles("image")}>Add Photos</button>
@@ -179,9 +248,22 @@ function App() {
               <div className="list-item" key={f.id}>
                 <div className="list-main">
                   <div className="name">{f.name}</div>
-                  <div className="muted small">{fmtBytes(f.size)}</div>
+                  <div className="muted small">
+                    {fmtBytes(f.size)} · {f.targetDevice ? `Only ${deviceName(f.targetDevice)}` : "All devices"}
+                  </div>
                 </div>
-                <button className="ghost" onClick={() => removeFile(f.id)}>Remove</button>
+                <div className="row" style={{ gap: 8, flexShrink: 0 }}>
+                  <select
+                    className="input target-select"
+                    value={f.targetDevice || ""}
+                    onChange={e => setFileTarget(f.id, e.target.value)}
+                    title="Who can see this file"
+                  >
+                    <option value="">All devices</option>
+                    {devices.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                  <button className="ghost" onClick={() => removeFile(f.id)}>Remove</button>
+                </div>
               </div>
             ))}
           </div>
@@ -225,9 +307,14 @@ function App() {
                 <div className="list-main">
                   <div className="row between">
                     <div className="name">{t.fileName}</div>
-                    <span className={`badge ${t.status}`}>{t.direction} · {t.status === "pending_approval" ? "waiting for approval" : t.status}</span>
+                    <div className="row" style={{ gap: 8, flexShrink: 0 }}>
+                      <span className={`badge ${t.status}`}>{t.direction} · {t.status === "pending_approval" ? "waiting for approval" : t.status}</span>
+                      {(t.status === "pending_approval" || t.status === "in_progress") && (
+                        <button className="ghost small-btn" onClick={() => cancelTransfer(t.id)}>Cancel</button>
+                      )}
+                    </div>
                   </div>
-                  <div className="muted small">{fmtBytes(t.bytesTransferred)} / {fmtBytes(t.size)} {t.error ? <span className="err"> · {t.error}</span> : null}</div>
+                  <div className="muted small">{t.deviceName ? `${t.deviceName} · ` : ""}{fmtBytes(t.bytesTransferred)} / {fmtBytes(t.size)} {t.error ? <span className="err"> · {t.error}</span> : null}</div>
                   <div className="progress"><div className="bar" style={{ width: `${pct}%` }} /></div>
                   {t.status === "pending_approval" && t.direction === "upload" && (
                     <div className="row" style={{ marginTop: 10 }}>
@@ -248,7 +335,11 @@ function App() {
             <div className="approval-icon">↓</div>
             <div>
               <h2 id="approval-title">Incoming file</h2>
-              <p className="muted small">A device on your network wants to send this file to your PC.</p>
+              <p className="muted small">
+                {pendingApprovals[0].deviceName
+                  ? `${pendingApprovals[0].deviceName} wants to send this file to your PC.`
+                  : "A device on your network wants to send this file to your PC."}
+              </p>
             </div>
             <div className="approval-file">
               <div className="name">{pendingApprovals[0].fileName}</div>

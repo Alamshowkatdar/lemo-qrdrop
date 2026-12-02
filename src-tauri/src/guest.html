@@ -25,6 +25,7 @@
     .btn:hover { filter: brightness(1.06); }
     .btn.small { padding: 8px 11px; font-size: 0.84rem; }
     .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn:disabled { opacity: 0.5; cursor: default; }
     .browse-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .browse-head > div:first-child { min-width: 0; }
     .search { flex: 1; min-width: 180px; }
@@ -40,7 +41,7 @@
     .tile { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); background: #0d1117; color: var(--text); cursor: pointer; text-align: left; font: inherit; }
     .tile:hover { border-color: #3c4c68; }
     .tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .tile .play { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: 42px; height: 42px; border-radius: 999px; display: grid; place-items: center; background: rgba(8,16,24,0.72); border: 1px solid rgba(255,255,255,0.24); color: #fff; font-size: 1rem; }
+    .tile .play, .local-tile .play { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: 42px; height: 42px; border-radius: 999px; display: grid; place-items: center; background: rgba(8,16,24,0.72); border: 1px solid rgba(255,255,255,0.24); color: #fff; font-size: 1rem; }
     .tile-info { position: absolute; inset: auto 0 0 0; padding: 24px 9px 9px; background: linear-gradient(transparent, rgba(0,0,0,0.82)); }
     .tile-name { font-size: 0.8rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile-size { font-size: 0.72rem; color: #c7d2e5; margin-top: 2px; }
@@ -49,7 +50,9 @@
     .file-tile .tile-info { position: static; background: none; padding: 0; width: 100%; }
     .drop { border: 2px dashed #3b4760; border-radius: 12px; padding: 28px 16px; text-align: center; color: var(--muted); cursor: pointer; }
     .drop.drag { border-color: var(--accent); color: var(--accent); background: rgba(110,231,183,0.06); }
-    input[type=file] { display: none; }
+    .drop.small { padding: 14px; font-size: 0.86rem; margin-top: 8px; }
+    input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+    .hidden { display: none !important; }
     .file { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--border); }
     .file:first-of-type { border-top: 0; padding-top: 0; }
     .progress { height: 8px; background: #243047; border-radius: 999px; overflow: hidden; margin-top: 8px; }
@@ -59,6 +62,26 @@
     .err { color: var(--danger); }
     .warn { color: var(--warn); }
     .empty { color: var(--muted); font-size: 0.95rem; }
+    .pick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 8px; }
+    .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 15px 6px; background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 12px; font: inherit; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+    .pick:hover { border-color: #3c4c68; }
+    .pick .ico { font-size: 1.35rem; line-height: 1; }
+    .selected { margin-top: 12px; }
+    .selected-head { justify-content: space-between; margin-bottom: 8px; }
+    .local-gallery { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+    .local-tile { position: relative; aspect-ratio: 1 / 1; border: 2px solid var(--border); border-radius: 12px; overflow: hidden; background: #0d1117; cursor: pointer; }
+    .local-tile.checked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .local-thumb { width: 100%; height: 100%; display: grid; place-items: center; }
+    .local-thumb img, .local-thumb video { width: 100%; height: 100%; object-fit: cover; }
+    .local-thumb .ext { font-size: 1.05rem; font-weight: 800; color: var(--accent2); letter-spacing: 0.04em; }
+    .local-name { position: absolute; inset: auto 0 0 0; padding: 22px 8px 7px; background: linear-gradient(transparent, rgba(0,0,0,0.88)); font-size: 0.72rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .local-check { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; border-radius: 7px; background: rgba(8,16,24,0.82); border: 1px solid rgba(255,255,255,0.35); display: grid; place-items: center; font-size: 0.85rem; font-weight: 800; color: transparent; }
+    .local-tile.checked .local-check { background: var(--accent); border-color: var(--accent); color: #081018; }
+    .local-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .local-remove { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; border-radius: 999px; background: rgba(8,16,24,0.82); border: 1px solid rgba(255,255,255,0.35); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; }
+    .send-btn { width: 100%; margin-top: 10px; }
+    .upload-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .upload-item .cancel { flex-shrink: 0; }
     .viewer { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: rgba(5,8,12,0.96); backdrop-filter: blur(4px); }
     .viewer.hidden { display: none; }
     .viewer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(15,19,26,0.9); }
@@ -75,6 +98,7 @@
       .wrap { padding: 14px 12px 32px; }
       h1 { font-size: 1.45rem; }
       .gallery { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
+      .local-gallery { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
       .viewer-body { padding: 10px; }
       .viewer-head { padding: 10px 12px; }
       .viewer-title { max-width: 38vw; }
@@ -110,11 +134,29 @@
 
     <div class="card">
       <h2>Send to PC</h2>
-      <div id="drop" class="drop">
-        <div><strong>Tap to choose files</strong> or drag &amp; drop here</div>
-        <div class="meta" style="margin-top:6px">Files are saved to the PC inbox</div>
+      <div class="meta">Pick photos, videos, or any files from this device. You can uncheck anything before sending.</div>
+      <div class="pick-row">
+        <button class="pick" id="pickPhotos" type="button"><span class="ico">🖼️</span>Photos</button>
+        <button class="pick" id="pickVideos" type="button"><span class="ico">🎬</span>Videos</button>
+        <button class="pick" id="pickFiles" type="button"><span class="ico">📄</span>Files</button>
       </div>
+      <input id="photoInput" type="file" accept="image/*" multiple />
+      <input id="videoInput" type="file" accept="video/*" multiple />
       <input id="fileInput" type="file" multiple />
+      <div id="drop" class="drop small">or drag &amp; drop files here</div>
+
+      <div id="selectedWrap" class="selected hidden">
+        <div class="row selected-head">
+          <div class="meta"><strong id="selectedCount">0</strong> selected</div>
+          <div class="row">
+            <button class="btn ghost small" id="selectAll" type="button">Deselect all</button>
+            <button class="btn ghost small" id="clearSelection" type="button">Clear</button>
+          </div>
+        </div>
+        <div id="selectedGrid" class="gallery local-gallery"></div>
+        <button class="btn send-btn" id="sendSelected" type="button">Send selected</button>
+      </div>
+
       <div id="approvalHint" class="meta" style="margin-top:10px"></div>
       <div id="uploadList" style="margin-top:12px"></div>
     </div>
@@ -138,7 +180,45 @@
 
 <script>
 const TOKEN = "__TOKEN__";
+
+const DEVICE_KEY = 'lemo-qrdrop-device';
+function loadDeviceId(){
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if(!id){
+      const bytes = new Uint8Array(8);
+      if(window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      id = 'dev-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return 'dev-' + Math.random().toString(36).slice(2, 12);
+  }
+}
+function detectDeviceName(){
+  const ua = navigator.userAgent;
+  if(/iPhone/i.test(ua)) return 'iPhone';
+  if(/iPad/i.test(ua)) return 'iPad';
+  if(/Android/i.test(ua)){
+    const m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build|\))/);
+    return m && m[1] ? m[1].trim() : 'Android device';
+  }
+  if(/Windows/i.test(ua)) return 'Windows PC';
+  if(/Macintosh/i.test(ua)) return 'Mac';
+  if(/Linux/i.test(ua)) return 'Linux PC';
+  return 'Guest device';
+}
+const DEVICE_ID = loadDeviceId();
+const DEVICE_NAME = detectDeviceName();
+function sessionQuery(extra){
+  const base = `token=${encodeURIComponent(TOKEN)}&device=${encodeURIComponent(DEVICE_ID)}`;
+  return extra ? `${base}&${extra}` : base;
+}
+
 const drop = document.getElementById('drop');
+const photoInput = document.getElementById('photoInput');
+const videoInput = document.getElementById('videoInput');
 const fileInput = document.getElementById('fileInput');
 const uploadList = document.getElementById('uploadList');
 const transfersEl = document.getElementById('transfers');
@@ -152,11 +232,21 @@ const viewer = document.getElementById('viewer');
 const viewerBody = document.getElementById('viewerBody');
 const viewerTitle = document.getElementById('viewerTitle');
 const viewerDownload = document.getElementById('viewerDownload');
+const selectedWrap = document.getElementById('selectedWrap');
+const selectedGrid = document.getElementById('selectedGrid');
+const selectedCount = document.getElementById('selectedCount');
+const sendSelected = document.getElementById('sendSelected');
+const selectAll = document.getElementById('selectAll');
+const clearSelection = document.getElementById('clearSelection');
 
 let sharedFiles = [];
 let activeFilter = 'all';
 let searchTerm = '';
 let requireApproval = false;
+let selectedFiles = [];
+let selectedSeq = 0;
+let uploadJobs = [];
+let activeUploads = 0;
 
 function fmtBytes(n){
   if(!n) return '0 B';
@@ -187,10 +277,21 @@ function fileExt(name){
   return base.slice(i + 1).toUpperCase().slice(0, 4);
 }
 function viewUrl(f){
-  return `/api/shared-files/${encodeURIComponent(f.id)}/view?token=${encodeURIComponent(TOKEN)}`;
+  return `/api/shared-files/${encodeURIComponent(f.id)}/view?${sessionQuery()}`;
+}
+function newDownloadId(){
+  if(window.crypto && crypto.getRandomValues){
+    const bytes = new Uint8Array(9);
+    crypto.getRandomValues(bytes);
+    return 'd-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 function downloadUrl(f){
-  return `/api/shared-files/${encodeURIComponent(f.id)}/download?token=${encodeURIComponent(TOKEN)}`;
+  return `/api/shared-files/${encodeURIComponent(f.id)}/download?${sessionQuery(`d=${encodeURIComponent(newDownloadId())}`)}`;
+}
+function cancelUrl(id){
+  return `/api/transfers/${encodeURIComponent(id)}/cancel?${sessionQuery()}`;
 }
 
 function tileHtml(f){
@@ -280,7 +381,29 @@ function closeViewer(){
   document.body.style.overflow = '';
 }
 
-viewerDownload.addEventListener('click', e => e.stopPropagation());
+function startDownload(f){
+  if(!f) return;
+  const a = document.createElement('a');
+  a.href = downloadUrl(f);
+  a.download = f.name;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+viewerDownload.addEventListener('click', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  startDownload(sharedFiles.find(x => x.id === viewerBody.dataset.id));
+});
+viewerBody.addEventListener('click', e => {
+  const link = e.target.closest('a[download]');
+  if(!link) return;
+  e.preventDefault();
+  e.stopPropagation();
+  startDownload(sharedFiles.find(x => x.id === viewerBody.dataset.id));
+});
 document.getElementById('viewerClose').addEventListener('click', closeViewer);
 viewer.addEventListener('click', e => { if(e.target === viewer) closeViewer(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && !viewer.classList.contains('hidden')) closeViewer(); });
@@ -295,18 +418,150 @@ document.querySelectorAll('.chip[data-filter]').forEach(btn => {
 search.addEventListener('input', () => { searchTerm = search.value; renderGallery(); });
 refreshBtn.addEventListener('click', () => { refresh(); });
 
+/* ---------- Picking files from this phone ---------- */
+
+function localKind(file){
+  const m = String(file.type || '').toLowerCase();
+  if(m.startsWith('image/')) return 'photo';
+  if(m.startsWith('video/')) return 'video';
+  const ext = String(file.name || '').split('.').pop().toLowerCase();
+  if(['jpg','jpeg','png','gif','webp','heic','heif','bmp','avif','svg'].includes(ext)) return 'photo';
+  if(['mp4','mov','m4v','mkv','webm','avi','3gp'].includes(ext)) return 'video';
+  return 'file';
+}
+
+function addLocalFiles(files){
+  for(const file of Array.from(files || [])){
+    if(!file || !file.name) continue;
+    const duplicate = selectedFiles.some(item =>
+      item.file.name === file.name &&
+      item.file.size === file.size &&
+      item.file.lastModified === file.lastModified
+    );
+    if(duplicate) continue;
+    const kind = localKind(file);
+    const url = (kind === 'photo' || kind === 'video') ? URL.createObjectURL(file) : '';
+    selectedFiles.push({ key: ++selectedSeq, file, kind, url, checked: true });
+  }
+  renderSelected();
+}
+
+function renderSelected(){
+  if(!selectedFiles.length){
+    selectedWrap.classList.add('hidden');
+    selectedGrid.innerHTML = '';
+    selectedCount.textContent = '0';
+    return;
+  }
+  selectedWrap.classList.remove('hidden');
+  const checkedCount = selectedFiles.filter(item => item.checked).length;
+  const allChecked = checkedCount === selectedFiles.length;
+  selectedCount.textContent = String(checkedCount);
+  selectAll.textContent = allChecked ? 'Deselect all' : 'Select all';
+  sendSelected.disabled = checkedCount === 0;
+  sendSelected.textContent = checkedCount
+    ? `Send ${checkedCount} file${checkedCount === 1 ? '' : 's'} to PC`
+    : 'Select files to send';
+
+  selectedGrid.innerHTML = selectedFiles.map(item => {
+    let thumb;
+    if(item.kind === 'photo' && item.url){
+      thumb = `<img src="${item.url}" alt="">`;
+    } else if(item.kind === 'video' && item.url){
+      thumb = `<video src="${item.url}#t=0.1" muted playsinline preload="metadata"></video><span class="play">▶</span>`;
+    } else {
+      thumb = `<span class="ext">${esc(fileExt(item.file.name))}</span>`;
+    }
+    const name = esc(item.file.name);
+    return `<div class="local-tile${item.checked ? ' checked' : ''}" data-key="${item.key}" title="${name} · ${fmtBytes(item.file.size)}">
+      <div class="local-thumb">${thumb}</div>
+      <span class="local-check">✓<input type="checkbox" ${item.checked ? 'checked' : ''} aria-label="Select ${name}"></span>
+      <button class="local-remove" type="button" title="Remove" aria-label="Remove ${name}">×</button>
+      <div class="local-name">${name}</div>
+    </div>`;
+  }).join('');
+
+  selectedGrid.querySelectorAll('.local-tile').forEach(tile => {
+    const key = Number(tile.dataset.key);
+    const item = selectedFiles.find(entry => entry.key === key);
+    if(!item) return;
+    tile.addEventListener('click', e => {
+      if(e.target.closest('.local-remove')) return;
+      item.checked = !item.checked;
+      renderSelected();
+    });
+    tile.querySelector('.local-remove').addEventListener('click', e => {
+      e.stopPropagation();
+      removeLocalFile(key);
+    });
+  });
+}
+
+function removeLocalFile(key){
+  const index = selectedFiles.findIndex(item => item.key === key);
+  if(index < 0) return;
+  const [item] = selectedFiles.splice(index, 1);
+  if(item.url) URL.revokeObjectURL(item.url);
+  renderSelected();
+}
+
+function clearLocalFiles(){
+  for(const item of selectedFiles){
+    if(item.url) URL.revokeObjectURL(item.url);
+  }
+  selectedFiles = [];
+  renderSelected();
+}
+
+function sendLocalFiles(){
+  const sending = selectedFiles.filter(item => item.checked);
+  if(!sending.length) return;
+  selectedFiles = selectedFiles.filter(item => !item.checked);
+  for(const item of sending){
+    if(item.url) URL.revokeObjectURL(item.url);
+    enqueueUpload(item.file);
+  }
+  renderSelected();
+}
+
+selectAll.addEventListener('click', () => {
+  const allChecked = selectedFiles.length > 0 && selectedFiles.every(item => item.checked);
+  for(const item of selectedFiles) item.checked = !allChecked;
+  renderSelected();
+});
+clearSelection.addEventListener('click', clearLocalFiles);
+sendSelected.addEventListener('click', sendLocalFiles);
+
+document.getElementById('pickPhotos').addEventListener('click', () => photoInput.click());
+document.getElementById('pickVideos').addEventListener('click', () => videoInput.click());
+document.getElementById('pickFiles').addEventListener('click', () => fileInput.click());
+
+[photoInput, videoInput, fileInput].forEach(input => {
+  input.addEventListener('change', () => {
+    if(input.files.length) addLocalFiles(input.files);
+    input.value = '';
+  });
+});
+
 drop.addEventListener('click', () => fileInput.click());
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
 drop.addEventListener('drop', e => {
   e.preventDefault();
   drop.classList.remove('drag');
-  if(e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+  if(e.dataTransfer.files.length) addLocalFiles(e.dataTransfer.files);
 });
-fileInput.addEventListener('change', () => {
-  if(fileInput.files.length) uploadFiles(fileInput.files);
-  fileInput.value = '';
-});
+
+/* ---------- Upload queue with cancellation ---------- */
+
+function newTransferId(){
+  if(window.crypto && crypto.getRandomValues){
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    return 'u-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 function errorText(e){
   const raw = (e && e.message) ? e.message : String(e);
@@ -317,45 +572,147 @@ function errorText(e){
   return raw;
 }
 
-async function uploadFiles(files){
-  for(const file of files){
-    const item = document.createElement('div');
-    item.className = 'file';
-    item.innerHTML = `<div style="flex:1;min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(file.name)}</div><div class="meta">${fmtBytes(file.size)}</div><div class="progress"><div class="bar"></div></div><div class="status"></div></div>`;
-    uploadList.prepend(item);
-    const bar = item.querySelector('.bar');
-    const status = item.querySelector('.status');
-    const setStatus = (text, cls, pct) => {
-      status.textContent = text;
-      status.className = 'status ' + (cls || '');
-      if(pct != null) bar.style.width = pct + '%';
-    };
+function setJobStatus(job, text, cls, pct){
+  job.status.textContent = text;
+  job.status.className = 'status ' + (cls || '');
+  if(pct != null) job.bar.style.width = pct + '%';
+}
 
-    if(requireApproval) setStatus('Waiting for approval on the PC…', 'warn', 0);
-    else setStatus('Uploading…', '', 0);
+function enqueueUpload(file){
+  const item = document.createElement('div');
+  item.className = 'file upload-item';
+  item.innerHTML = `<div style="flex:1;min-width:0"><div class="upload-name" title="${esc(file.name)}">${esc(file.name)}</div><div class="meta">${fmtBytes(file.size)}</div><div class="progress"><div class="bar"></div></div><div class="status"></div></div><button class="btn ghost small cancel" type="button">Cancel</button>`;
+  uploadList.prepend(item);
+  const job = {
+    id: newTransferId(),
+    file,
+    item,
+    bar: item.querySelector('.bar'),
+    status: item.querySelector('.status'),
+    cancelBtn: item.querySelector('.cancel'),
+    state: 'queued',
+    cancelled: false,
+    finished: false,
+    xhr: null,
+  };
+  job.cancelBtn.addEventListener('click', () => cancelJob(job));
+  uploadJobs.push(job);
+  setJobStatus(job, 'Queued', '', 0);
+  pumpUploads();
+}
 
-    try {
-      await uploadOne(file, p => setStatus(`Uploading… ${p}%`, '', p));
-      setStatus('Uploaded', 'ok', 100);
-    } catch(e) {
-      setStatus('Failed: ' + errorText(e), 'err');
-    }
+function pumpUploads(){
+  while(activeUploads < 2){
+    const job = uploadJobs.find(entry => entry.state === 'queued');
+    if(!job) break;
+    startUpload(job);
   }
 }
 
-function uploadOne(file, onProgress){
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/uploads?token=${encodeURIComponent(TOKEN)}`);
-    xhr.upload.onprogress = e => {
-      if(e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100));
-    };
-    xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(xhr.responseText || xhr.status));
-    xhr.onerror = () => reject(new Error('network error'));
-    const fd = new FormData();
-    fd.append('file', file, file.name);
-    xhr.send(fd);
-  });
+function startUpload(job){
+  job.state = 'active';
+  activeUploads++;
+  setJobStatus(
+    job,
+    requireApproval ? 'Waiting for approval on the PC…' : 'Uploading…',
+    requireApproval ? 'warn' : '',
+    0
+  );
+
+  const xhr = new XMLHttpRequest();
+  job.xhr = xhr;
+  xhr.open('POST', `/api/uploads?${sessionQuery()}`);
+  xhr.setRequestHeader('X-Transfer-Id', job.id);
+  xhr.setRequestHeader('X-Device-Id', DEVICE_ID);
+
+  xhr.upload.onprogress = e => {
+    if(job.cancelled || !e.lengthComputable) return;
+    const pct = Math.round(e.loaded / e.total * 100);
+    setJobStatus(job, `Uploading… ${pct}%`, '', pct);
+  };
+  xhr.onload = () => {
+    if(job.cancelled){
+      finishJob(job);
+      return;
+    }
+    if(xhr.status >= 200 && xhr.status < 300){
+      setJobStatus(job, 'Sent to PC', 'ok', 100);
+      finishJob(job, true);
+    } else {
+      setJobStatus(job, 'Failed: ' + errorText(xhr.responseText || `HTTP ${xhr.status}`), 'err');
+      finishJob(job);
+    }
+  };
+  xhr.onerror = () => {
+    if(job.cancelled){
+      finishJob(job);
+      return;
+    }
+    setJobStatus(job, 'Failed: network error', 'err');
+    finishJob(job);
+  };
+  xhr.onabort = () => {
+    setJobStatus(job, 'Cancelled', 'err');
+    finishJob(job);
+  };
+
+  const fd = new FormData();
+  fd.append('file', job.file, job.file.name);
+  xhr.send(fd);
+}
+
+function finishJob(job, done){
+  if(job.finished) return;
+  job.finished = true;
+  if(job.state === 'active' || job.state === 'cancelling'){
+    activeUploads = Math.max(0, activeUploads - 1);
+  }
+  job.state = done ? 'done' : (job.cancelled ? 'cancelled' : 'failed');
+  job.xhr = null;
+  job.cancelBtn.disabled = true;
+  job.cancelBtn.textContent = done ? 'Sent' : 'Cancelled';
+  job.cancelBtn.style.visibility = 'hidden';
+  if(!done && job.cancelled) setJobStatus(job, 'Cancelled', 'err');
+  pumpUploads();
+}
+
+function cancelJob(job){
+  if(job.finished || job.state === 'cancelled') return;
+  job.cancelled = true;
+  if(job.state === 'queued'){
+    job.state = 'cancelled';
+    job.finished = true;
+    setJobStatus(job, 'Cancelled', 'err');
+    job.cancelBtn.disabled = true;
+    job.cancelBtn.textContent = 'Cancelled';
+    pumpUploads();
+    return;
+  }
+  job.state = 'cancelling';
+  setJobStatus(job, 'Cancelling…', 'warn');
+  job.cancelBtn.disabled = true;
+  job.cancelBtn.textContent = 'Cancelling…';
+  try { if(job.xhr) job.xhr.abort(); } catch {}
+  cancelTransferRemote(job.id);
+  setTimeout(() => {
+    if(job.finished) return;
+    job.state = 'cancelled';
+    job.finished = true;
+    activeUploads = Math.max(0, activeUploads - 1);
+    setJobStatus(job, 'Cancelled', 'err');
+    job.cancelBtn.textContent = 'Cancelled';
+    pumpUploads();
+  }, 4000);
+}
+
+async function cancelTransferRemote(id, tries = 5){
+  for(let attempt = 0; attempt < tries; attempt++){
+    try {
+      const res = await fetch(cancelUrl(id), { method: 'POST' });
+      if(res.ok) return;
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+  }
 }
 
 function renderShared(files){
@@ -371,14 +728,25 @@ function renderTransfers(ts){
     const pct = t.size ? Math.min(100, Math.round(t.bytesTransferred / t.size * 100)) : (t.status === 'completed' ? 100 : 0);
     const label = t.direction === 'upload' ? 'Upload' : 'Download';
     const statusLabel = t.status === 'pending_approval' ? 'waiting for approval' : t.status;
-    const statusClass = t.status === 'pending_approval' ? 'warn' : t.status === 'completed' ? 'ok' : t.status === 'failed' ? 'err' : '';
-    return `<div class="file" style="display:block"><div class="row" style="justify-content:space-between"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(t.fileName)}</div><div class="meta">${label}</div></div><div class="meta">${fmtBytes(t.bytesTransferred)} / ${fmtBytes(t.size)} · <span class="${statusClass}">${esc(statusLabel)}</span>${t.error ? ` · <span class="err">${esc(t.error)}</span>` : ''}</div><div class="progress"><div class="bar" style="width:${pct}%"></div></div></div>`;
+    const statusClass = t.status === 'pending_approval' ? 'warn' : t.status === 'completed' ? 'ok' : t.status === 'cancelled' ? 'warn' : t.status === 'failed' ? 'err' : '';
+    const canCancel = t.status === 'pending_approval' || t.status === 'in_progress';
+    return `<div class="file" style="display:block"><div class="row" style="justify-content:space-between;gap:8px"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0">${esc(t.fileName)}</div><div class="row" style="gap:6px;flex-shrink:0">${canCancel ? `<button class="btn ghost small" data-cancel="${esc(t.id)}" type="button">Cancel</button>` : ''}<div class="meta">${label}</div></div></div><div class="meta">${fmtBytes(t.bytesTransferred)} / ${fmtBytes(t.size)} · <span class="${statusClass}">${esc(statusLabel)}</span>${t.error ? ` · <span class="err">${esc(t.error)}</span>` : ''}</div><div class="progress"><div class="bar" style="width:${pct}%"></div></div></div>`;
   }).join('');
+  transfersEl.querySelectorAll('[data-cancel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.cancel;
+      btn.disabled = true;
+      btn.textContent = 'Cancelling…';
+      const job = uploadJobs.find(entry => entry.id === id);
+      if(job) cancelJob(job);
+      else cancelTransferRemote(id);
+    });
+  });
 }
 
 async function refresh(){
   try {
-    const res = await fetch(`/api/session?token=${encodeURIComponent(TOKEN)}`);
+    const res = await fetch(`/api/session?${sessionQuery()}`);
     if(!res.ok) throw 0;
     const info = await res.json();
     requireApproval = !!info.requireApproval;
@@ -387,8 +755,8 @@ async function refresh(){
       : 'Uploads are accepted automatically.';
     connState.textContent = 'Connected to this PC';
     const [sf, tr] = await Promise.all([
-      fetch(`/api/shared-files?token=${encodeURIComponent(TOKEN)}`).then(r => r.json()),
-      fetch(`/api/transfers?token=${encodeURIComponent(TOKEN)}`).then(r => r.json()),
+      fetch(`/api/shared-files?${sessionQuery()}`).then(r => r.json()),
+      fetch(`/api/transfers?${sessionQuery()}`).then(r => r.json()),
     ]);
     renderShared(sf);
     renderTransfers(tr);
@@ -399,12 +767,13 @@ async function refresh(){
 
 function connectWs(){
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/api/ws?token=${encodeURIComponent(TOKEN)}`);
+  const ws = new WebSocket(`${proto}://${location.host}/api/ws?${sessionQuery(`name=${encodeURIComponent(DEVICE_NAME)}`)}`);
   ws.onopen = () => { connState.textContent = 'Connected to this PC'; };
   ws.onmessage = e => {
     try {
       const msg = JSON.parse(e.data);
       if(msg.type === 'shared_files') renderShared(msg.payload);
+      if(msg.type === 'shared_changed') refresh();
       if(msg.type === 'transfers') renderTransfers(msg.payload);
       if(msg.type === 'session_expired') location.reload();
     } catch {}

@@ -6,12 +6,14 @@ Built with Tauri 2, Rust, React, and TypeScript.
 
 ## Features
 
-- **Receive files on your PC** — scan the QR, pick files in the browser, and they land in your inbox folder.
+- **Receive files on your PC** — scan the QR, pick photos, videos, or any files on the phone, and they land in your inbox folder.
 - **Send files from your PC** — add files to the shared list and download them from any device on the same network.
+- **Connected devices & targeting** — the PC lists every device that opened the session. Pick a device to share a file only with it, or share with everyone. Each device keeps a stable ID and auto-detected name.
 - **Photo & video gallery** — the QR page shows shared photos, videos, and files in a clean mobile browser with previews, video playback, search, and filters.
+- **Phone-side picker** — big Photos, Videos, and Files buttons open the phone's own picker, then show selected items as thumbnails with checkboxes so you can send only what you want.
 - **No install on the guest device** — the app serves a mobile-friendly web page over your local network.
 - **Ephemeral sessions** — a new random token/URL each time you start a session. Stopping the app or session invalidates it.
-- **Live progress** — uploads and downloads show progress and status on both sides.
+- **Live progress & cancel** — uploads and downloads show progress on both sides, and either side can cancel an active transfer without deleting the shared file.
 - **Upload approval popup** — incoming files wait for an Accept/Deny popup on the PC by default (toggleable).
 - **Local only** — transfers stay on your LAN. No cloud, no accounts.
 
