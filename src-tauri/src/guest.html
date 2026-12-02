@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lemo.QrDrop</title>
+  <style>
+    :root { --bg:#0f1115; --panel:#181c24; --muted:#8b95a7; --text:#eef2f8; --accent:#6ee7b7; --accent2:#60a5fa; --danger:#f87171; --border:#273043; }
+    * { box-sizing: border-box; } body { margin:0; font-family: system-ui, -apple-system, sans-serif; background:linear-gradient(180deg,#10131a,#0b0d12); color:var(--text); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 20px; }
+    h1 { margin: 0 0 4px; font-size: 1.7rem; } .sub { color: var(--muted); margin-bottom: 20px; }
+    .card { background: var(--panel); border:1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+    h2 { margin:0 0 12px; font-size: 1.05rem; }
+    .drop { border:2px dashed #3b4760; border-radius: 12px; padding: 28px 16px; text-align:center; color:var(--muted); cursor:pointer; }
+    .drop.drag { border-color: var(--accent); color: var(--accent); background: rgba(110,231,183,.06); }
+    input[type=file] { display:none; }
+    .btn { background: var(--accent2); color:#081018; border:0; padding:10px 14px; border-radius:10px; font-weight:600; cursor:pointer; }
+    .btn:disabled { opacity:.5; cursor:default; }
+    .file { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid var(--border); }
+    .file:first-of-type { border-top:0; padding-top:0; } .meta { color:var(--muted); font-size:.85rem; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .progress { height:8px; background:#243047; border-radius:999px; overflow:hidden; margin-top:8px; }
+    .bar { height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); width:0%; transition:width .15s; }
+    .status { font-size:.82rem; color:var(--muted); } .ok { color: var(--accent); } .err { color: var(--danger); }
+    a.dl { color:#081018; background:var(--accent); text-decoration:none; padding:8px 12px; border-radius:9px; font-weight:600; font-size:.9rem; }
+    .empty { color: var(--muted); font-size:.95rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>lemo.QrDrop</h1>
+    <div class="sub">Send files to this PC or download shared files. No app install needed.</div>
+
+    <div class="card">
+      <h2>Send to PC</h2>
+      <div id="drop" class="drop">
+        <div><strong>Tap to choose files</strong> or drag & drop here</div>
+        <div class="meta" style="margin-top:6px">Files are saved to the PC inbox</div>
+      </div>
+      <input id="fileInput" type="file" multiple />
+      <div id="uploadList" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Receive from PC</h2>
+      <div id="sharedList" class="empty">No files shared yet.</div>
+    </div>
+
+    <div class="card">
+      <h2>Activity</h2>
+      <div id="transfers" class="empty">No transfers yet.</div>
+    </div>
+  </div>
+<script>
+const TOKEN = "__TOKEN__";
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const uploadList = document.getElementById('uploadList');
+const sharedList = document.getElementById('sharedList');
+const transfersEl = document.getElementById('transfers');
+
+function fmtBytes(n){ if(!n) return '0 B'; const u=['B','KB','MB','GB','TB']; let i=0,v=n; while(v>=1024&&i<u.length-1){v/=1024;i++;} return `${v.toFixed(v>=10||i===0?0:1)} ${u[i]}`; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+
+drop.addEventListener('click', ()=>fileInput.click());
+drop.addEventListener('dragover', e=>{e.preventDefault(); drop.classList.add('drag');});
+drop.addEventListener('dragleave', ()=>drop.classList.remove('drag'));
+drop.addEventListener('drop', e=>{e.preventDefault(); drop.classList.remove('drag'); if(e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);});
+fileInput.addEventListener('change', ()=>{ if(fileInput.files.length) uploadFiles(fileInput.files); fileInput.value=''; });
+
+async function uploadFiles(files){
+  for (const file of files) {
+    const item = document.createElement('div');
+    item.className='file';
+    item.innerHTML = `<div style="flex:1;min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(file.name)}</div><div class="meta">${fmtBytes(file.size)}</div><div class="progress"><div class="bar"></div></div><div class="status">Uploading...</div></div>`;
+    uploadList.prepend(item);
+    const bar = item.querySelector('.bar');
+    const status = item.querySelector('.status');
+    try {
+      await uploadOne(file, p => { bar.style.width = p+'%'; });
+      bar.style.width='100%'; status.textContent='Uploaded'; status.className='status ok';
+    } catch(e) {
+      status.textContent='Failed: ' + (e.message||e); status.className='status err';
+    }
+  }
+}
+
+function uploadOne(file, onProgress){
+  return new Promise((resolve,reject)=>{
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/uploads?token=${encodeURIComponent(TOKEN)}`);
+    xhr.upload.onprogress = e => { if(e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)); };
+    xhr.onload = () => xhr.status>=200&&xhr.status<300 ? resolve() : reject(new Error(xhr.responseText||xhr.status));
+    xhr.onerror = () => reject(new Error('network error'));
+    const fd = new FormData(); fd.append('file', file, file.name); xhr.send(fd);
+  });
+}
+
+function renderShared(files){
+  if(!files.length){ sharedList.innerHTML='<div class="empty">No files shared yet.</div>'; return; }
+  sharedList.innerHTML = files.map(f=>`<div class="file"><div style="min-width:0"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(f.name)}</div><div class="meta">${fmtBytes(f.size)}</div></div><a class="dl" href="/api/shared-files/${encodeURIComponent(f.id)}/download?token=${encodeURIComponent(TOKEN)}">Download</a></div>`).join('');
+}
+
+function renderTransfers(ts){
+  if(!ts.length){ transfersEl.innerHTML='<div class="empty">No transfers yet.</div>'; return; }
+  ts.sort((a,b)=> (a.status===b.status?0:a.status==='in_progress'?-1:1));
+  transfersEl.innerHTML = ts.slice(0,20).map(t=>{
+    const pct = t.size ? Math.min(100, Math.round(t.bytesTransferred/t.size*100)) : (t.status==='completed'?100:0);
+    const cls = t.status==='completed'?'ok':t.status==='failed'?'err':'';
+    const label = t.direction==='upload'?'Upload':'Download';
+    return `<div class="file" style="display:block"><div class="row" style="justify-content:space-between"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(t.fileName)}</div><div class="meta">${label}</div></div><div class="meta">${fmtBytes(t.bytesTransferred)} / ${fmtBytes(t.size)} · <span class="${cls}">${esc(t.status)}</span>${t.error?` · <span class="err">${esc(t.error)}</span>`:''}</div><div class="progress"><div class="bar" style="width:${pct}%"></div></div></div>`;
+  }).join('');
+}
+
+async function refresh(){
+  try {
+    const s = await fetch(`/api/session?token=${encodeURIComponent(TOKEN)}`);
+    if(!s.ok) throw 0;
+    const [sf, tr] = await Promise.all([
+      fetch(`/api/shared-files?token=${encodeURIComponent(TOKEN)}`).then(r=>r.json()),
+      fetch(`/api/transfers?token=${encodeURIComponent(TOKEN)}`).then(r=>r.json()),
+    ]);
+    renderShared(sf); renderTransfers(tr);
+  } catch { document.body.innerHTML='<div style="font-family:sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#111;color:#eee"><div><h2>Session ended</h2><p>Scan a new QR code from lemo.QrDrop.</p></div></div>'; }
+}
+
+function connectWs(){
+  const proto = location.protocol==='https:'?'wss':'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/api/ws?token=${encodeURIComponent(TOKEN)}`);
+  ws.onmessage = e => { try { const msg=JSON.parse(e.data); if(msg.type==='shared_files') renderShared(msg.payload); if(msg.type==='transfers') renderTransfers(msg.payload); if(msg.type==='session_expired') location.reload(); } catch {} };
+  ws.onclose = ()=> setTimeout(connectWs, 1500);
+}
+refresh(); connectWs(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

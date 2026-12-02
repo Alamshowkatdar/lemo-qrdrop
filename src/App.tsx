@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
+import { QRCodeSVG } from "qrcode.react";
+import "./App.css";
+
+type SharedFile = { id: string; name: string; path: string; size: number };
+type Transfer = { id: string; direction: "upload" | "download"; fileName: string; size: number; bytesTransferred: number; status: string; error?: string | null };
+type SessionInfo = { active: boolean; token: string; url: string; port: number; inboxDir: string };
+
+function fmtBytes(n: number) {
+  if (!n) return "0 B";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0, v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+function App() {
+  const [session, setSession] = useState<SessionInfo | null>(null);
+  const [shared, setShared] = useState<SharedFile[]>([]);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [inboxInput, setInboxInput] = useState("");
+
+  const refresh = async () => {
+    try {
+      const [s, sf, tr] = await Promise.all([
+        invoke<SessionInfo>("get_session_info"),
+        invoke<SharedFile[]>("list_shared_files"),
+        invoke<Transfer[]>("list_transfers"),
+      ]);
+      setSession(s);
+      setShared(sf);
+      setTransfers(tr.sort((a, b) => (a.status === b.status ? 0 : a.status === "in_progress" ? -1 : 1)));
+      setInboxInput(s.inboxDir || "");
+    } catch (e) { console.error(e); }
+  };
+
+  useEffect(() => { refresh(); const t = setInterval(refresh, 2000); return () => clearInterval(t); }, []);
+
+  const start = async () => {
+    setBusy(true); setError(null);
+    try { await invoke("start_session"); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const stop = async () => {
+    setBusy(true); setError(null);
+    try { await invoke("stop_session"); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const saveInbox = async () => {
+    if (!inboxInput.trim()) return;
+    try { await invoke("set_inbox_dir", { path: inboxInput.trim() }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const openInbox = async () => {
+    try { await invoke("open_inbox"); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const regenerate = async () => {
+    setBusy(true); setError(null);
+    try { await invoke("start_session"); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+    finally { setBusy(false); }
+  };
+
+  const pickInbox = async () => {
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (!selected || Array.isArray(selected)) return;
+      setInboxInput(selected);
+      await invoke("set_inbox_dir", { path: selected });
+      await refresh();
+    } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const addFiles = async () => {
+    try {
+      const selected = await open({ multiple: true, directory: false });
+      if (!selected) return;
+      const paths = Array.isArray(selected) ? selected : [selected];
+      if (!paths.length) return;
+      await invoke("add_shared_files", { paths });
+      await refresh();
+    } catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const removeFile = async (id: string) => {
+    try { await invoke("remove_shared_file", { id }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const qrValue = useMemo(() => session?.active ? session.url : "", [session]);
+
+  return (
+    <main className="app">
+      <header className="header">
+        <div>
+          <h1>lemo.QrDrop</h1>
+          <p className="muted">LAN file transfer hub. Scan QR, no app install needed.</p>
+        </div>
+        <div className="row">
+          {!session?.active ? (
+            <button className="primary" onClick={start} disabled={busy}>{busy ? "Starting..." : "Start Session"}</button>
+          ) : (
+            <button className="danger" onClick={stop} disabled={busy}>{busy ? "Stopping..." : "Stop Session"}</button>
+          )}
+        </div>
+      </header>
+
+      {error && <div className="banner error">{error}</div>}
+
+      <section className="grid">
+        <div className="panel qr-panel">
+          <h2>Session QR</h2>
+          {session?.active && qrValue ? (
+            <>
+              <div className="qr-wrap"><QRCodeSVG value={qrValue} size={220} bgColor="#ffffff" fgColor="#111318" includeMargin /></div>
+              <div className="url-box"><code>{session.url}</code></div>
+              <div className="row" style={{ marginTop: 10 }}>
+                <button onClick={regenerate} disabled={busy}>New QR</button>
+                <span className="muted small">Open the URL on a device on the same network.</span>
+              </div>
+            </>
+          ) : (
+            <div className="empty-state">Session not active. Start a session to generate a QR code.</div>
+          )}
+        </div>
+
+        <div className="panel">
+          <h2>Inbox</h2>
+          <p className="muted small">Incoming uploads are saved here.</p>
+          <div className="row">
+            <input className="input" value={inboxInput} onChange={e => setInboxInput(e.target.value)} placeholder="Inbox directory path" />
+            <button onClick={pickInbox}>Browse</button>
+            <button onClick={saveInbox}>Save</button>
+            <button onClick={openInbox}>Open</button>
+          </div>
+          <div className="meta-line"><span className="muted">Current:</span> <code className="path">{session?.inboxDir || "—"}</code></div>
+
+          <h2 style={{ marginTop: 20 }}>Shared Files</h2>
+          <p className="muted small">Files available for guests to download.</p>
+          <div className="row"><button onClick={addFiles}>Add Files</button></div>
+          <div className="list">
+            {shared.length === 0 ? <div className="muted small">No shared files.</div> : shared.map(f => (
+              <div className="list-item" key={f.id}>
+                <div className="list-main">
+                  <div className="name">{f.name}</div>
+                  <div className="muted small">{fmtBytes(f.size)}</div>
+                </div>
+                <button className="ghost" onClick={() => removeFile(f.id)}>Remove</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Transfers</h2>
+        <div className="list">
+          {transfers.length === 0 ? <div className="muted small">No transfers yet.</div> : transfers.map(t => {
+            const pct = t.size ? Math.min(100, Math.round((t.bytesTransferred / t.size) * 100)) : (t.status === "completed" ? 100 : 0);
+            return (
+              <div className="list-item transfer" key={t.id}>
+                <div className="list-main">
+                  <div className="row between">
+                    <div className="name">{t.fileName}</div>
+                    <span className={`badge ${t.status}`}>{t.direction} · {t.status}</span>
+                  </div>
+                  <div className="muted small">{fmtBytes(t.bytesTransferred)} / {fmtBytes(t.size)} {t.error ? <span className="err"> · {t.error}</span> : null}</div>
+                  <div className="progress"><div className="bar" style={{ width: `${pct}%` }} /></div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+export default App;

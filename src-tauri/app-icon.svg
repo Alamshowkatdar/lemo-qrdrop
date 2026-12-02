@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101722"/>
+      <stop offset="1" stop-color="#0b0d12"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#6ee7b7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="35%" r="60%">
+      <stop offset="0" stop-color="#1d3557" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#0b0d12" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="220" fill="url(#glow)"/>
+
+  <!-- QR finder patterns -->
+  <g fill="#eef2f8">
+    <path d="M196 196h196v196H196z" fill="none" stroke="#eef2f8" stroke-width="44"/>
+    <rect x="288" y="288" width="92" height="92" rx="10"/>
+    <path d="M632 196h196v196H632z" fill="none" stroke="#eef2f8" stroke-width="44"/>
+    <rect x="724" y="288" width="92" height="92" rx="10"/>
+    <path d="M196 632h196v196H196z" fill="none" stroke="#eef2f8" stroke-width="44"/>
+    <rect x="288" y="724" width="92" height="92" rx="10"/>
+  </g>
+
+  <!-- scattered QR modules -->
+  <g fill="#eef2f8" opacity="0.9">
+    <rect x="632" y="632" width="60" height="60" rx="10"/>
+    <rect x="724" y="724" width="60" height="60" rx="10"/>
+    <rect x="828" y="632" width="60" height="60" rx="10"/>
+    <rect x="632" y="828" width="60" height="60" rx="10"/>
+    <rect x="828" y="828" width="60" height="60" rx="10"/>
+  </g>
+
+  <!-- transfer arrow -->
+  <g transform="translate(512 520)">
+    <rect x="-34" y="-190" width="68" height="250" rx="34" fill="url(#accent)"/>
+    <path d="M-150 20 L0 190 L150 20 Z" fill="url(#accent)"/>
+    <rect x="-34" y="-190" width="68" height="250" rx="34" fill="url(#accent)" opacity="0.15"/>
+  </g>
+</svg>
