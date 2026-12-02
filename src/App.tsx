@@ -160,11 +160,6 @@ function App() {
           </div>
           <div className="meta-line"><span className="muted">Current:</span> <code className="path">{session?.inboxDir || "—"}</code></div>
 
-          <label className="checkline">
-            <input type="checkbox" checked={requireApproval} onChange={e => toggleApproval(e.target.checked)} />
-            <span>Require approval for incoming uploads</span>
-          </label>
-
           <h2 style={{ marginTop: 20 }}>Shared Files</h2>
           <p className="muted small">Files available for guests to download.</p>
           <div className="row"><button onClick={addFiles}>Add Files</button></div>
@@ -179,6 +174,33 @@ function App() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Upload approval</h2>
+        <p className="muted small">
+          Choose whether incoming files are accepted automatically or wait for your decision on this PC.
+        </p>
+        <div className="choice-row">
+          <button
+            className={requireApproval ? "choice-btn active" : "choice-btn"}
+            onClick={() => toggleApproval(true)}
+          >
+            <strong>Ask before accepting</strong>
+            <span className="muted small">Files wait for Accept / Deny. Safer default.</span>
+          </button>
+          <button
+            className={!requireApproval ? "choice-btn active" : "choice-btn"}
+            onClick={() => toggleApproval(false)}
+          >
+            <strong>Auto-accept</strong>
+            <span className="muted small">Files save to the inbox immediately.</span>
+          </button>
+        </div>
+        <div className="meta-line">
+          <span className={`status-dot ${requireApproval ? "on" : "off"}`} />
+          {requireApproval ? "Approval is required for incoming uploads." : "Uploads are auto-accepted."}
         </div>
       </section>
 

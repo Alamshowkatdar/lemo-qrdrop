@@ -38,6 +38,7 @@
         <div class="meta" style="margin-top:6px">Files are saved to the PC inbox</div>
       </div>
       <input id="fileInput" type="file" multiple />
+      <div id="approvalHint" class="meta" style="margin-top:10px"></div>
       <div id="uploadList" style="margin-top:12px"></div>
     </div>
 
@@ -58,6 +59,7 @@ const fileInput = document.getElementById('fileInput');
 const uploadList = document.getElementById('uploadList');
 const sharedList = document.getElementById('sharedList');
 const transfersEl = document.getElementById('transfers');
+const approvalHint = document.getElementById('approvalHint');
 
 function fmtBytes(n){ if(!n) return '0 B'; const u=['B','KB','MB','GB','TB']; let i=0,v=n; while(v>=1024&&i<u.length-1){v/=1024;i++;} return `${v.toFixed(v>=10||i===0?0:1)} ${u[i]}`; }
 function esc(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
@@ -121,6 +123,10 @@ async function refresh(){
   try {
     const s = await fetch(`/api/session?token=${encodeURIComponent(TOKEN)}`);
     if(!s.ok) throw 0;
+    const info = await s.json();
+    approvalHint.textContent = info.requireApproval
+      ? 'This PC asks for approval before accepting uploads.'
+      : 'Uploads are accepted automatically.';
     const [sf, tr] = await Promise.all([
       fetch(`/api/shared-files?token=${encodeURIComponent(TOKEN)}`).then(r=>r.json()),
       fetch(`/api/transfers?token=${encodeURIComponent(TOKEN)}`).then(r=>r.json()),

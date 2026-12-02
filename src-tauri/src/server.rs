@@ -137,7 +137,8 @@ async fn get_session(State(state): State<AppState>, Query(q): Query<TokenQuery>)
         )
             .into_response();
     }
-    Json(serde_json::json!({"active": true})).into_response()
+    let require_approval = state.inner.read().await.require_approval;
+    Json(serde_json::json!({"active": true, "requireApproval": require_approval})).into_response()
 }
 
 async fn list_shared(State(state): State<AppState>, Query(q): Query<TokenQuery>) -> Response {
