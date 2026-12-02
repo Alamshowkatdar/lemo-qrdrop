@@ -1,7 +1,6 @@
 name: Release
 
 on:
-  workflow_dispatch:
   push:
     tags:
       - "v*"
@@ -10,15 +9,13 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: ubuntu-22.04
-            args: ""
           - platform: windows-latest
-            args: ""
 
     runs-on: ${{ matrix.platform }}
 
@@ -60,4 +57,3 @@ jobs:
           releaseBody: "See the assets below to download and install lemo.QrDrop."
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
