@@ -15,26 +15,69 @@ fn default_inbox(app: &tauri::AppHandle) -> PathBuf {
 }
 
 fn settings_path(app: &tauri::AppHandle) -> Option<PathBuf> {
-    app.path().app_config_dir().ok().map(|d| d.join("settings.json"))
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("settings.json"))
+}
+
+fn read_settings(app: &tauri::AppHandle) -> serde_json::Value {
+    settings_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+fn write_settings(app: &tauri::AppHandle, value: &serde_json::Value) -> Result<(), String> {
+    let Some(p) = settings_path(app) else {
+        return Ok(());
+    };
+    if let Some(parent) = p.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        p,
+        serde_json::to_string_pretty(value).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn load_inbox(app: &tauri::AppHandle) -> Option<PathBuf> {
-    let data = std::fs::read_to_string(settings_path(app)?).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&data).ok()?;
-    v.get("inboxDir").and_then(|s| s.as_str()).map(PathBuf::from)
+    read_settings(app)
+        .get("inboxDir")
+        .and_then(|s| s.as_str())
+        .map(PathBuf::from)
+}
+
+fn load_require_approval(app: &tauri::AppHandle) -> Option<bool> {
+    read_settings(app)
+        .get("requireApproval")
+        .and_then(|b| b.as_bool())
 }
 
 fn save_inbox(app: &tauri::AppHandle, dir: &std::path::Path) -> Result<(), String> {
-    let Some(p) = settings_path(app) else { return Ok(()) };
-    if let Some(parent) = p.parent() { std::fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
-    let data = serde_json::json!({ "inboxDir": dir.to_string_lossy() });
-    std::fs::write(p, serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    let mut v = read_settings(app);
+    v["inboxDir"] = serde_json::json!(dir.to_string_lossy());
+    write_settings(app, &v)
+}
+
+fn save_require_approval(app: &tauri::AppHandle, enabled: bool) -> Result<(), String> {
+    let mut v = read_settings(app);
+    v["requireApproval"] = serde_json::json!(enabled);
+    write_settings(app, &v)
 }
 
 #[tauri::command]
-async fn start_session(state: State<'_, AppState>, app: tauri::AppHandle) -> Result<SessionInfo, String> {
+async fn start_session(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<SessionInfo, String> {
     let inbox = { state.inner.read().await.inbox_dir.clone() };
-    let inbox = if inbox.as_os_str().is_empty() { default_inbox(&app) } else { inbox };
+    let inbox = if inbox.as_os_str().is_empty() {
+        default_inbox(&app)
+    } else {
+        inbox
+    };
     {
         let mut inner = state.inner.write().await;
         inner.inbox_dir = inbox;
@@ -54,7 +97,9 @@ async fn get_session_info(state: State<'_, AppState>) -> Result<serde_json::Valu
     let ip = session::lan_ip();
     let url = if inner.active && inner.port > 0 {
         format!("http://{}:{}/s/{}", ip, inner.port, inner.token)
-    } else { String::new() };
+    } else {
+        String::new()
+    };
     Ok(serde_json::json!({
         "active": inner.active,
         "token": inner.token,
@@ -67,13 +112,58 @@ async fn get_session_info(state: State<'_, AppState>) -> Result<serde_json::Valu
 #[tauri::command]
 async fn get_settings(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
     let inner = state.inner.read().await;
-    Ok(serde_json::json!({ "inboxDir": inner.inbox_dir.to_string_lossy() }))
+    Ok(serde_json::json!({
+        "inboxDir": inner.inbox_dir.to_string_lossy(),
+        "requireApproval": inner.require_approval,
+    }))
 }
 
 #[tauri::command]
-async fn set_inbox_dir(state: State<'_, AppState>, app: tauri::AppHandle, path: String) -> Result<(), String> {
+async fn set_require_approval(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    enabled: bool,
+) -> Result<(), String> {
+    save_require_approval(&app, enabled)?;
+    let mut inner = state.inner.write().await;
+    inner.require_approval = enabled;
+    Ok(())
+}
+
+#[tauri::command]
+async fn respond_upload(state: State<'_, AppState>, id: String, allow: bool) -> Result<(), String> {
+    let tx = { state.inner.write().await.approvals.remove(&id) };
+    let Some(tx) = tx else {
+        return Err("No pending approval for this transfer".into());
+    };
+    {
+        let mut inner = state.inner.write().await;
+        if let Some(t) = inner.transfers.get_mut(&id) {
+            t.status = if allow {
+                "in_progress".into()
+            } else {
+                "failed".into()
+            };
+            if !allow {
+                t.error = Some("Denied by host".into());
+            }
+        }
+    }
+    server::broadcast_transfers(state.inner()).await;
+    tx.send(allow)
+        .map_err(|_| "Uploader disconnected".to_string())
+}
+
+#[tauri::command]
+async fn set_inbox_dir(
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<(), String> {
     let p = PathBuf::from(path);
-    tokio::fs::create_dir_all(&p).await.map_err(|e| e.to_string())?;
+    tokio::fs::create_dir_all(&p)
+        .await
+        .map_err(|e| e.to_string())?;
     save_inbox(&app, &p)?;
     let mut inner = state.inner.write().await;
     inner.inbox_dir = p;
@@ -89,17 +179,33 @@ async fn open_inbox(state: State<'_, AppState>, app: tauri::AppHandle) -> Result
 }
 
 #[tauri::command]
-async fn add_shared_files(state: State<'_, AppState>, paths: Vec<String>) -> Result<Vec<SharedFile>, String> {
+async fn add_shared_files(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<SharedFile>, String> {
     let mut added = Vec::new();
     {
         let mut inner = state.inner.write().await;
         for p in paths {
             let path = PathBuf::from(&p);
-            let Ok(meta) = std::fs::metadata(&path) else { continue };
-            if !meta.is_file() { continue; }
-            let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            if !meta.is_file() {
+                continue;
+            }
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
             let id = uuid::Uuid::new_v4().to_string();
-            let file = SharedFile { id: id.clone(), name, path: p, size: meta.len() };
+            let file = SharedFile {
+                id: id.clone(),
+                name,
+                path: p,
+                size: meta.len(),
+            };
             inner.shared_files.insert(id, file.clone());
             added.push(file);
         }
@@ -137,8 +243,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle();
-            let inbox = load_inbox(&handle).unwrap_or_else(|| default_inbox(&handle));
-            app.manage(AppState::new(inbox));
+            let inbox = load_inbox(handle).unwrap_or_else(|| default_inbox(handle));
+            let require_approval = load_require_approval(handle).unwrap_or(true);
+            app.manage(AppState::new(inbox, require_approval));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -147,6 +254,8 @@ pub fn run() {
             get_session_info,
             get_settings,
             set_inbox_dir,
+            set_require_approval,
+            respond_upload,
             open_inbox,
             add_shared_files,
             remove_shared_file,

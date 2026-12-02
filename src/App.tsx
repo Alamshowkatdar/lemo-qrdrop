@@ -23,18 +23,21 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inboxInput, setInboxInput] = useState("");
+  const [requireApproval, setRequireApproval] = useState(true);
 
   const refresh = async () => {
     try {
-      const [s, sf, tr] = await Promise.all([
+      const [s, sf, tr, settings] = await Promise.all([
         invoke<SessionInfo>("get_session_info"),
         invoke<SharedFile[]>("list_shared_files"),
         invoke<Transfer[]>("list_transfers"),
+        invoke<{ inboxDir: string; requireApproval: boolean }>("get_settings"),
       ]);
       setSession(s);
       setShared(sf);
-      setTransfers(tr.sort((a, b) => (a.status === b.status ? 0 : a.status === "in_progress" ? -1 : 1)));
+      setTransfers(tr.sort((a, b) => (a.status === b.status ? 0 : a.status === "pending_approval" ? -1 : a.status === "in_progress" ? -1 : 1)));
       setInboxInput(s.inboxDir || "");
+      setRequireApproval(settings.requireApproval);
     } catch (e) { console.error(e); }
   };
 
@@ -93,6 +96,17 @@ function App() {
     } catch (e: any) { setError(String(e?.message || e)); }
   };
 
+  const toggleApproval = async (enabled: boolean) => {
+    setRequireApproval(enabled);
+    try { await invoke("set_require_approval", { enabled }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
+  const respondUpload = async (id: string, allow: boolean) => {
+    try { await invoke("respond_upload", { id, allow }); await refresh(); }
+    catch (e: any) { setError(String(e?.message || e)); }
+  };
+
   const removeFile = async (id: string) => {
     try { await invoke("remove_shared_file", { id }); await refresh(); }
     catch (e: any) { setError(String(e?.message || e)); }
@@ -146,6 +160,11 @@ function App() {
           </div>
           <div className="meta-line"><span className="muted">Current:</span> <code className="path">{session?.inboxDir || "—"}</code></div>
 
+          <label className="checkline">
+            <input type="checkbox" checked={requireApproval} onChange={e => toggleApproval(e.target.checked)} />
+            <span>Require approval for incoming uploads</span>
+          </label>
+
           <h2 style={{ marginTop: 20 }}>Shared Files</h2>
           <p className="muted small">Files available for guests to download.</p>
           <div className="row"><button onClick={addFiles}>Add Files</button></div>
@@ -173,10 +192,16 @@ function App() {
                 <div className="list-main">
                   <div className="row between">
                     <div className="name">{t.fileName}</div>
-                    <span className={`badge ${t.status}`}>{t.direction} · {t.status}</span>
+                    <span className={`badge ${t.status}`}>{t.direction} · {t.status === "pending_approval" ? "waiting for approval" : t.status}</span>
                   </div>
                   <div className="muted small">{fmtBytes(t.bytesTransferred)} / {fmtBytes(t.size)} {t.error ? <span className="err"> · {t.error}</span> : null}</div>
                   <div className="progress"><div className="bar" style={{ width: `${pct}%` }} /></div>
+                  {t.status === "pending_approval" && t.direction === "upload" && (
+                    <div className="row" style={{ marginTop: 10 }}>
+                      <button className="primary small-btn" onClick={() => respondUpload(t.id, true)}>Accept</button>
+                      <button className="danger small-btn" onClick={() => respondUpload(t.id, false)}>Deny</button>
+                    </div>
+                  )}
                 </div>
               </div>
             );

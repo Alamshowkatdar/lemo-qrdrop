@@ -11,6 +11,7 @@ Built with Tauri 2, Rust, React, and TypeScript.
 - **No install on the guest device** — the app serves a mobile-friendly web page over your local network.
 - **Ephemeral sessions** — a new random token/URL each time you start a session. Stopping the app or session invalidates it.
 - **Live progress** — uploads and downloads show progress and status on both sides.
+- **Upload approval** — incoming files wait for an Accept/Deny decision on the PC by default (toggleable).
 - **Local only** — transfers stay on your LAN. No cloud, no accounts.
 
 ## How it works

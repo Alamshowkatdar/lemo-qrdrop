@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::{RwLock, broadcast, oneshot};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,11 +60,13 @@ pub struct Inner {
     pub inbox_dir: PathBuf,
     pub shared_files: HashMap<String, SharedFile>,
     pub transfers: HashMap<String, Transfer>,
-    pub shutdown_tx: Option<tokio::sync::oneshot::Sender<()>>,
+    pub approvals: HashMap<String, oneshot::Sender<bool>>,
+    pub require_approval: bool,
+    pub shutdown_tx: Option<oneshot::Sender<()>>,
 }
 
 impl AppState {
-    pub fn new(inbox_dir: PathBuf) -> Self {
+    pub fn new(inbox_dir: PathBuf, require_approval: bool) -> Self {
         let (events, _) = broadcast::channel(256);
         Self {
             inner: Arc::new(RwLock::new(Inner {
@@ -74,6 +76,8 @@ impl AppState {
                 inbox_dir,
                 shared_files: HashMap::new(),
                 transfers: HashMap::new(),
+                approvals: HashMap::new(),
+                require_approval,
                 shutdown_tx: None,
             })),
             events,
@@ -91,4 +95,23 @@ pub fn lan_ip() -> String {
     local_ip_address::local_ip()
         .map(|ip| ip.to_string())
         .unwrap_or_else(|_| "127.0.0.1".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_is_128_bit_hex() {
+        let token = generate_token();
+        assert_eq!(token.len(), 32);
+        assert!(token.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(token, generate_token());
+    }
+
+    #[test]
+    fn lan_ip_falls_back_to_loopback_or_ip() {
+        let ip = lan_ip();
+        assert!(!ip.is_empty());
+    }
 }

@@ -50,3 +50,7 @@ button.ghost { background: transparent; padding: 8px 10px; }
 .empty-state { padding: 28px 12px; color: var(--muted); text-align: center; border: 1px dashed var(--border); border-radius: 12px; }
 .err { color: #fca5a5; }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .header { flex-direction: column; } }
+.checkline { display: flex; gap: 10px; align-items: center; margin-top: 14px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; font-size: 0.9rem; cursor: pointer; }
+.checkline input { accent-color: #34d399; width: 16px; height: 16px; }
+.badge.pending_approval { color: #2b1d05; background: #fcd34d; }
+.small-btn { padding: 7px 12px; font-size: 0.85rem; }

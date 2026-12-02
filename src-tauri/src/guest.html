@@ -21,7 +21,7 @@
     .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     .progress { height:8px; background:#243047; border-radius:999px; overflow:hidden; margin-top:8px; }
     .bar { height:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); width:0%; transition:width .15s; }
-    .status { font-size:.82rem; color:var(--muted); } .ok { color: var(--accent); } .err { color: var(--danger); }
+    .status { font-size:.82rem; color:var(--muted); } .ok { color: var(--accent); } .err { color: var(--danger); } .warn { color: #fcd34d; }
     a.dl { color:#081018; background:var(--accent); text-decoration:none; padding:8px 12px; border-radius:9px; font-weight:600; font-size:.9rem; }
     .empty { color: var(--muted); font-size:.95rem; }
   </style>
@@ -77,7 +77,9 @@ async function uploadFiles(files){
     const bar = item.querySelector('.bar');
     const status = item.querySelector('.status');
     try {
-      await uploadOne(file, p => { bar.style.width = p+'%'; });
+      await uploadOne(file, p => { bar.style.width = p+'%'; }, () => {
+        bar.style.width='100%'; status.textContent='Waiting for approval...'; status.className='status warn';
+      });
       bar.style.width='100%'; status.textContent='Uploaded'; status.className='status ok';
     } catch(e) {
       status.textContent='Failed: ' + (e.message||e); status.className='status err';
@@ -85,11 +87,12 @@ async function uploadFiles(files){
   }
 }
 
-function uploadOne(file, onProgress){
+function uploadOne(file, onProgress, onUploaded){
   return new Promise((resolve,reject)=>{
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/uploads?token=${encodeURIComponent(TOKEN)}`);
     xhr.upload.onprogress = e => { if(e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)); };
+    xhr.upload.onload = () => onUploaded && onUploaded();
     xhr.onload = () => xhr.status>=200&&xhr.status<300 ? resolve() : reject(new Error(xhr.responseText||xhr.status));
     xhr.onerror = () => reject(new Error('network error'));
     const fd = new FormData(); fd.append('file', file, file.name); xhr.send(fd);
@@ -108,7 +111,9 @@ function renderTransfers(ts){
     const pct = t.size ? Math.min(100, Math.round(t.bytesTransferred/t.size*100)) : (t.status==='completed'?100:0);
     const cls = t.status==='completed'?'ok':t.status==='failed'?'err':'';
     const label = t.direction==='upload'?'Upload':'Download';
-    return `<div class="file" style="display:block"><div class="row" style="justify-content:space-between"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(t.fileName)}</div><div class="meta">${label}</div></div><div class="meta">${fmtBytes(t.bytesTransferred)} / ${fmtBytes(t.size)} · <span class="${cls}">${esc(t.status)}</span>${t.error?` · <span class="err">${esc(t.error)}</span>`:''}</div><div class="progress"><div class="bar" style="width:${pct}%"></div></div></div>`;
+    const statusLabel = t.status==='pending_approval'?'waiting for approval':t.status;
+    const statusClass = t.status==='pending_approval'?'warn':t.status==='completed'?'ok':t.status==='failed'?'err':'';
+    return `<div class="file" style="display:block"><div class="row" style="justify-content:space-between"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis">${esc(t.fileName)}</div><div class="meta">${label}</div></div><div class="meta">${fmtBytes(t.bytesTransferred)} / ${fmtBytes(t.size)} · <span class="${statusClass}">${esc(statusLabel)}</span>${t.error?` · <span class="err">${esc(t.error)}</span>`:''}</div><div class="progress"><div class="bar" style="width:${pct}%"></div></div></div>`;
   }).join('');
 }
 
