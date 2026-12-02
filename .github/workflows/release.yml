@@ -55,5 +55,5 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "lemo.QrDrop ${{ github.ref_name }}"
           releaseBody: "See the assets below to download and install lemo.QrDrop."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
