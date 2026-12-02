@@ -1,6 +1,6 @@
 [package]
 name = "lemo-qrdrop"
-version = "0.3.0"
+version = "0.3.1"
 description = "lemo.QrDrop - LAN file transfer via QR"
 authors = ["meigo"]
 edition = "2024"
